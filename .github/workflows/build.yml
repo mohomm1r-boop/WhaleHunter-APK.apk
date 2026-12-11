@@ -15,15 +15,28 @@ jobs:
         with:
           python-version: "3.11"
 
+      # Runner par default Java 11 hai, Gradle ko Java 17 chahiye
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Install system packages and Buildozer
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip openjdk-17-jdk autoconf automake libtool pkg-config \
+          sudo apt-get install -y git zip unzip autoconf automake libtool pkg-config \
             zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
           pip install buildozer==1.5.0 cython==0.29.36 virtualenv setuptools
 
       - name: Build Android APK
-        run: buildozer -v android debug
+        shell: bash
+        run: |
+          java -version
+          buildozer -v android debug 2>&1 | tee build.log
+
+      - name: Asli error dikhao
+        if: failure()
+        run: grep -n -B2 -A25 "What went wrong" build.log | head -90 || tail -60 build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -31,3 +44,10 @@ jobs:
           name: whalehunter-apk
           path: bin/*.apk
           if-no-files-found: error
+
+      - name: Upload full log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
